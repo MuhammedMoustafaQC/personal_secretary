@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -la \"d:\\Flutter_Projects\\personal_secretary_app\\lib\\features\\settings\\presentation\\pages\"\" | grep -E \"settings_page \")",
+      "Bash(ls -la \"d:\\Flutter_Projects\\personal_secretary_app\\lib\\features\\settings\\presentation\\bloc\"\" | grep -E \"settings_bloc \")",
+      "Bash(flutter analyze:*)",
+      "Bash(flutter run:*)",
+      "Bash(flutter pub get:*)"
+    ]
+  }
+}

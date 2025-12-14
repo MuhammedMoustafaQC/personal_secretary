@@ -1,0 +1,224 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Check if user is banned
+    function isUserBanned() {
+      let userBans = firestore.get(/databases/$(database)/documents/bans/$(request.auth.uid)).data;
+      return exists(/databases/$(database)/documents/bans/$(request.auth.uid)) &&
+             userBans.active == true &&
+             userBans.bannedUntil > request.time;
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      // Users can read their own profile, admins can read all
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Users can create their own profile during registration
+      allow create: if isOwner(userId);
+
+      // Users can update their own profile, admins can update all
+      allow update: if isOwner(userId) || isAdmin();
+
+      // Only admins can delete users
+      allow delete: if isAdmin();
+    }
+
+    // Tasks Collection
+    match /tasks/{taskId} {
+      // Users can read their own tasks OR tasks assigned to them
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        (resource.data.keys().hasAny(['assignment']) &&
+         resource.data.assignment.assignedTo == request.auth.uid) ||
+        isAdmin()
+      );
+
+      // Users can create tasks for themselves (not banned)
+      allow create: if isSignedIn() &&
+                      request.resource.data.userId == request.auth.uid &&
+                      !isUserBanned();
+
+      // Task owner can update all fields
+      // Assignee can ONLY update: subTasks, completionDetails, status
+      allow update: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        (resource.data.keys().hasAny(['assignment']) &&
+         resource.data.assignment.assignedTo == request.auth.uid &&
+         request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['subTasks', 'completionDetails', 'status', 'updatedAt'])) ||
+        isAdmin()
+      );
+
+      // Users can delete their own tasks
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    // Task Categories Collection
+    match /task_categories/{categoryId} {
+      // Users can only access their own categories
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+
+      // Users can create categories for themselves
+      allow create: if isSignedIn() &&
+                      request.resource.data.userId == request.auth.uid;
+
+      // Users can update their own categories
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+
+      // Users can delete their own categories
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    // Finance - Accounts Collection
+    match /accounts/{accountId} {
+      // Users can only access their own accounts
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+
+      // Users can create accounts for themselves
+      allow create: if isSignedIn() &&
+                      request.resource.data.userId == request.auth.uid;
+
+      // Users can update their own accounts
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+
+      // Users can delete their own accounts
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    // Finance - Transactions Collection
+    match /transactions/{transactionId} {
+      // Users can only access their own transactions
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+
+      // Users can create transactions for themselves
+      allow create: if isSignedIn() &&
+                      request.resource.data.userId == request.auth.uid;
+
+      // Users can update their own transactions
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+
+      // Users can delete their own transactions
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    // Investments Collection
+    match /investments/{investmentId} {
+      // Users can only access their own investments
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+
+      // Users can create investments for themselves
+      allow create: if isSignedIn() &&
+                      request.resource.data.userId == request.auth.uid;
+
+      // Users can update their own investments
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+
+      // Users can delete their own investments
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    // Prayer Tracking Collection
+    match /prayer_tracking/{prayerId} {
+      // Users can only access their own prayer data
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+
+      // Users can create prayer records for themselves
+      allow create: if isSignedIn() &&
+                      request.resource.data.userId == request.auth.uid;
+
+      // Users can update their own prayer records
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+
+      // Users can delete their own prayer records
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    // Friends Collection
+    match /friends/{friendId} {
+      // Users can read friendships where they are either userId or friendId
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.friendId == request.auth.uid ||
+        isAdmin()
+      );
+
+      // Users can send friend requests (not banned)
+      allow create: if isSignedIn() &&
+                      request.resource.data.requestedBy == request.auth.uid &&
+                      !isUserBanned();
+
+      // Either user can update friendship (accept/reject/block)
+      allow update: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.friendId == request.auth.uid ||
+        isAdmin()
+      );
+
+      // Either user can delete friendship
+      allow delete: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.friendId == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    // Reports Collection
+    match /reports/{reportId} {
+      // Users can read their own reports
+      allow read: if isOwner(resource.data.reportedBy) || isAdmin();
+
+      // Users can create reports
+      allow create: if isSignedIn() &&
+                      request.resource.data.reportedBy == request.auth.uid;
+
+      // Only admins can update/delete
+      allow update, delete: if isAdmin();
+    }
+
+    // Bans Collection
+    match /bans/{banId} {
+      // Users can read their own ban status
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+
+      // Only system/admin can create/update/delete bans
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Settings Collection (per-user settings)
+    match /settings/{userId} {
+      // Users can only access their own settings
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Users can create their own settings
+      allow create: if isOwner(userId);
+
+      // Users can update their own settings
+      allow update: if isOwner(userId) || isAdmin();
+
+      // Only admins can delete settings
+      allow delete: if isAdmin();
+    }
+
+    // Deny all other access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "612408748586",
+    "project_id": "personalsecretary-2c41a",
+    "storage_bucket": "personalsecretary-2c41a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:612408748586:android:d975ecbf1f4c903b727153",
+        "android_client_info": {
+          "package_name": "com.example.personal_secretary_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCWe6F6qluU3z_vzCt7j3rEPjR1Td21OhI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
